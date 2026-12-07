@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>지리 탐구 실험실: 위도와 고도에 따른 기온 변화</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f1f5f9;
+            user-select: none;
+        }
+        /* 커스텀 슬라이더 스타일 */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #2563eb;
+            border: 3px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            cursor: pointer;
+            margin-top: -8px;
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+        .alt-slider::-webkit-slider-thumb {
+            background: #059669;
+        }
+        @keyframes pulse-border {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.5); }
+            50% { box-shadow: 0 0 0 8px rgba(59, 130, 246, 0); }
+        }
+        .mission-active {
+            animation: pulse-border 2s infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-slate-900 text-white px-4 py-3 shadow-md flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+            <span class="text-2xl">🌍</span>
+            <div>
+                <h1 class="text-lg md:text-xl font-bold tracking-tight">지리 탐구 실험실: 위도와 고도에 따른 기온 변화</h1>
+                <p class="text-xs text-slate-400 hidden sm:block">중학교 사회(지리) 인터랙티브 시뮬레이터</p>
+            </div>
+        </div>
+        
+        <!-- 모드 전환 탭 -->
+        <div class="flex bg-slate-800 p-1 rounded-xl border border-slate-700">
+            <button id="btn-mode-free" onclick="setMode('free')" class="px-3 py-1.5 rounded-lg text-sm font-bold bg-blue-600 text-white transition">
+                👨‍🏫 자유 탐구 (설명용)
+            </button>
+            <button id="btn-mode-mission" onclick="setMode('mission')" class="px-3 py-1.5 rounded-lg text-sm font-bold text-slate-300 hover:text-white transition">
+                🎯 학생 탐구 미션
+            </button>
+        </div>
+    </header>
+
+    <!-- 메인 대시보드 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 md:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        
+        <!-- 왼쪽 패널: 조작부 및 결과 수치 (5칸) -->
+        <section class="lg:col-span-5 flex flex-col gap-4">
+            
+            <!-- 탐구 미션 배너 (미션 모드일 때만 표시) -->
+            <div id="mission-box" class="hidden bg-indigo-50 border-2 border-indigo-500 rounded-2xl p-4 shadow-sm mission-active">
+                <div class="flex items-center justify-between mb-2">
+                    <span id="mission-badge" class="bg-indigo-600 text-white text-xs font-bold px-2.5 py-1 rounded-full">미션 1 / 3</span>
+                    <div class="flex gap-1">
+                        <button onclick="prevMission()" class="text-xs bg-white border border-indigo-200 px-2 py-1 rounded hover:bg-indigo-100">◀ 이전</button>
+                        <button onclick="nextMission()" class="text-xs bg-white border border-indigo-200 px-2 py-1 rounded hover:bg-indigo-100">다음 ▶</button>
+                    </div>
+                </div>
+                <p id="mission-text" class="text-sm md:text-base font-bold text-indigo-950 mb-2">
+                    적도 부근(위도 5° 이하)에서 기온을 0℃ 이하로 떨어뜨려 만년설을 만들어 보세요!
+                </p>
+                <div id="mission-feedback" class="text-xs font-semibold text-indigo-700 bg-white/80 px-3 py-2 rounded-lg">
+                    💡 힌트: 위도는 낮게 유지하고, 해발 고도 슬라이더를 끝까지 올려보세요.
+                </div>
+            </div>
+
+            <!-- 현재 기온 & 환경 요약 카드 -->
+            <div id="temp-card" class="bg-gradient-to-br from-orange-500 to-amber-500 text-white rounded-2xl p-5 shadow-md transition-colors duration-500">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span class="text-xs uppercase tracking-wider bg-black/20 px-2.5 py-1 rounded-full font-semibold" id="climate-zone-badge">열대 기후대</span>
+                        <h2 class="text-sm font-medium mt-2 opacity-90">현재 위치 평균 기온</h2>
+                        <div class="flex items-baseline gap-2 mt-1">
+                            <span id="display-temp" class="text-5xl md:text-6xl font-black tracking-tight">28.0</span>
+                            <span class="text-2xl font-bold">℃</span>
+                        </div>
+                    </div>
+                    <div class="text-right bg-white/15 backdrop-blur-sm rounded-xl p-3 text-xs space-y-1">
+                        <div>해수면 기온: <strong id="display-sea-temp">28.0℃</strong></div>
+                        <div>고도 기온 하강: <strong id="display-lapse">-0.0℃</strong></div>
+                        <div class="pt-1 border-t border-white/20 text-[11px] opacity-90">100m당 약 0.65℃ 하강</div>
+                    </div>
+                </div>
+                <p id="env-description" class="mt-3 text-sm bg-black/15 rounded-xl p-2.5 font-medium">
+                    🌴 연중 기온이 높고 강수량이 풍부해 울창한 열대 우림이 자랍니다.
+                </p>
+            </div>
+
+            <!-- 슬라이더 조작 패널 -->
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-6">
+                <!-- 위도 조절 -->
+                <div>
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="slider-lat" class="font-bold text-slate-700 flex items-center gap-1.5">
+                            <span class="text-blue-600 text-lg">🌐</span> 위도 (적도 ↔ 극지방)
+                        </label>
+                        <span class="bg-blue-50 text-blue-700 font-extrabold px-3 py-1 rounded-lg text-sm border border-blue-200">
+                            북위 <span id="val-lat">0</span>°
+                        </span>
+                    </div>
+                    <input type="range" id="slider-lat" min="0" max="90" value="0" step="1" oninput="updateSimulation()">
+                    <div class="flex justify-between text-xs text-slate-400 mt-1.5 font-medium">
+                        <span>0° (적도/저위도)</span>
+                        <span>37° (우리나라)</span>
+                        <span>90° (북극/고위도)</span>
+                    </div>
+                </div>
+
+                <!-- 고도 조절 -->
+                <div class="pt-2 border-t border-slate-100">
+                    <div class="flex justify-between items-center mb-2">
+                        <label for="slider-alt" class="font-bold text-slate-700 flex items-center gap-1.5">
+                            <span class="text-emerald-600 text-lg">⛰️</span> 해발 고도 (높이)
+                        </label>
+                        <span class="bg-emerald-50 text-emerald-700 font-extrabold px-3 py-1 rounded-lg text-sm border border-emerald-200">
+                            <span id="val-alt">0</span> m
+                        </span>
+                    </div>
+                    <input type="range" id="slider-alt" class="alt-slider" min="0" max="6000" value="0" step="100" oninput="updateSimulation()">
+                    <div class="flex justify-between text-xs text-slate-400 mt-1.5 font-medium">
+                        <span>0m (해수면)</span>
+                        <span>1,950m (한라산)</span>
+                        <span>6,000m (고산지대)</span>
+                    </div>
+                </div>
+
+                <!-- 대표 도시 프리셋 버튼 -->
+                <div class="pt-3 border-t border-slate-100">
+                    <span class="text-xs font-bold text-slate-500 block mb-2">📍 실제 지역 바로가기 (클릭하여 비교)</span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="applyPreset(1, 0)" class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-blue-500 hover:bg-blue-50 transition flex items-center gap-2">
+                            <span class="text-xl">🇸🇬</span>
+                            <div>
+                                <div class="text-xs font-bold text-slate-800">싱가포르</div>
+                                <div class="text-[11px] text-slate-500">위도 1° / 고도 0m</div>
+                            </div>
+                        </button>
+                        <button onclick="applyPreset(37, 100)" class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-blue-500 hover:bg-blue-50 transition flex items-center gap-2">
+                            <span class="text-xl">🇰🇷</span>
+                            <div>
+                                <div class="text-xs font-bold text-slate-800">대한민국 서울</div>
+                                <div class="text-[11px] text-slate-500">위도 37° / 고도 100m</div>
+                            </div>
+                        </button>
+                        <button onclick="applyPreset(3, 5900)" class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50 transition flex items-center gap-2">
+                            <span class="text-xl">🏔️</span>
+                            <div>
+                                <div class="text-xs font-bold text-slate-800">킬리만자로 정상</div>
+                                <div class="text-[11px] text-slate-500">위도 3° / 고도 5,900m</div>
+                            </div>
+                        </button>
+                        <button onclick="applyPreset(64, 0)" class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-blue-500 hover:bg-blue-50 transition flex items-center gap-2">
+                            <span class="text-xl">🇮🇸</span>
+                            <div>
+                                <div class="text-xs font-bold text-slate-800">레이캬비크</div>
+                                <div class="text-[11px] text-slate-500">위도 64° / 고도 0m</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 오른쪽 패널: 시각적 시뮬레이션 캔버스 (7칸) -->
+        <section class="lg:col-span-7 flex flex-col gap-4">
+            
+            <!-- 1. 위도에 따른 태양 입사각 시각화 -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex-1 flex flex-col">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="font-bold text-slate-800 text-sm md:text-base flex items-center gap-1.5">
+                        ☀️ 원리 1: 위도에 따른 태양 빛의 입사각과 일사량
+                    </h3>
+                    <span id="solar-intensity-badge" class="text-xs font-bold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full">
+                        일사량 집중도: 100%
+                    </span>
+                </div>
+                <div class="relative w-full h-48 md:h-56 bg-slate-950 rounded-xl overflow-hidden">
+                    <canvas id="canvas-latitude" class="w-full h-full block"></canvas>
+                </div>
+                <p id="lat-explanation" class="text-xs text-slate-600 mt-2 bg-slate-50 p-2 rounded-lg">
+                    적도 부근은 태양 빛이 지표면과 거의 수직으로 만나 좁은 면적에 에너지가 집중되므로 기온이 높습니다.
+                </p>
+            </div>
+
+            <!-- 2. 고도에 따른 기온 및 식생 변화 시각화 -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex-1 flex flex-col">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="font-bold text-slate-800 text-sm md:text-base flex items-center gap-1.5">
+                        🏔️ 원리 2: 해발 고도에 따른 기온 하강과 식생 변화
+                    </h3>
+                    <span id="snowline-badge" class="text-xs font-bold bg-sky-100 text-sky-800 px-2.5 py-1 rounded-full">
+                        만년설 시작 높이(0℃): 약 4,300m
+                    </span>
+                </div>
+                <div class="relative w-full h-56 md:h-64 rounded-xl overflow-hidden border border-slate-200">
+                    <canvas id="canvas-altitude" class="w-full h-full block"></canvas>
+                </div>
+                <p class="text-xs text-slate-600 mt-2 bg-slate-50 p-2 rounded-lg">
+                    지구는 지표면에서 방출되는 열(지구 복사 에너지)로 데워지기 때문에, 지표면에서 멀어질수록(고도가 높을수록) 기온이 낮아집니다.
+                </p>
+            </div>
+
+        </section>
+    </main>
+
+    <script>
+        // 상태 변수
+        let currentMode = 'free';
+        let currentMissionIdx = 0;
+
+        // 학생 탐구 미션 데이터
+        const missions = [
+            {
+                title: "미션 1 / 3: 적도의 만년설 찾기",
+                desc: "적도 부근(위도 5° 이하)에서 기온을 0℃ 이하로 떨어뜨려 만년설을 만들어 보세요!",
+                hint: "💡 힌트: 위도는 5° 이하로 두고, 해발 고도 슬라이더를 높여 보세요.",
+                check: (lat, alt, temp) => lat <= 5 && temp <= 0
+            },
+            {
+                title: "미션 2 / 3: 한라산 정상의 기온 확인",
+                desc: "우리나라 위도(33°~38°)에서 해발 고도를 1,900m~2,000m로 맞추어 산 정상의 기온을 확인하세요!",
+                hint: "💡 힌트: 위도 37° 부근에서 고도 슬라이더를 약 1,900m~2,000m로 이동해 보세요.",
+                check: (lat, alt, temp) => (lat >= 33 && lat <= 38) && (alt >= 1900 && alt <= 2000)
+            },
+            {
+                title: "미션 3 / 3: 추운 고위도 해안 도시 만들기",
+                desc: "고도가 0m일 때 평균 기온이 -10℃ 이하가 되는 고위도 지역을 찾아보세요!",
+                hint: "💡 힌트: 고도를 0m로 맞추고, 위도를 북극(90°) 쪽으로 끝까지 올려보세요.",
+                check: (lat, alt, temp) => alt === 0 && temp <= -10
+            }
+        ];
+
+        // DOM 요소 참조
+        const sliderLat = document.getElementById('slider-lat');
+        const sliderAlt = document.getElementById('slider-alt');
+        const canvasLat = document.getElementById('canvas-latitude');
+        const canvasAlt = document.getElementById('canvas-altitude');
+        const ctxLat = canvasLat.getContext('2d');
+        const ctxAlt = canvasAlt.getContext('2d');
+
+        // 기온 계산 함수 (교육용 물리 근사 모델)
+        function calculateTemperature(lat, alt) {
+            const rad = (lat * Math.PI) / 180;
+            // 적도(0도) 약 28도, 중위도(37도) 약 12.5도, 극지방(90도) 약 -15도
+            const seaLevelTemp = 28 - 43 * Math.pow(Math.sin(rad), 2);
+            // 100m당 0.65도 하강
+            const lapseDrop = (alt / 100) * 0.65;
+            const finalTemp = seaLevelTemp - lapseDrop;
+            // 만년설이 시작되는 0도 고도 계산
+            const snowLineAlt = seaLevelTemp > 0 ? Math.round((seaLevelTemp / 0.65) * 100) : 0;
+
+            return {
+                seaLevelTemp,
+                lapseDrop,
+                finalTemp,
+                snowLineAlt
+            };
+        }
+
+        // 프리셋 적용
+        function applyPreset(lat, alt) {
+            sliderLat.value = lat;
+            sliderAlt.value = alt;
+            updateSimulation();
+        }
+
+        // 모드 전환 (자유 탐구 vs 학생 미션)
+        function setMode(mode) {
+            currentMode = mode;
+            const btnFree = document.getElementById('btn-mode-free');
+            const btnMission = document.getElementById('btn-mode-mission');
+            const missionBox = document.getElementById('mission-box');
+
+            if (mode === 'free') {
+                btnFree.className = "px-3 py-1.5 rounded-lg text-sm font-bold bg-blue-600 text-white transition";
+                btnMission.className = "px-3 py-1.5 rounded-lg text-sm font-bold text-slate-300 hover:text-white transition";
+                missionBox.classList.add('hidden');
+            } else {
+                btnMission.className = "px-3 py-1.5 rounded-lg text-sm font-bold bg-indigo-600 text-white transition";
+                btnFree.className = "px-3 py-1.5 rounded-lg text-sm font-bold text-slate-300 hover:text-white transition";
+                missionBox.classList.remove('hidden');
+                renderMissionUI();
+            }
+            updateSimulation();
+        }
+
+        function prevMission() {
+            currentMissionIdx = (currentMissionIdx - 1 + missions.length) % missions.length;
+            renderMissionUI();
+            updateSimulation();
+        }
+
+        function nextMission() {
+            currentMissionIdx = (currentMissionIdx + 1) % missions.length;
+            renderMissionUI();
+            updateSimulation();
+        }
+
+        function renderMissionUI() {
+            const m = missions[currentMissionIdx];
+            document.getElementById('mission-badge').innerText = m.title.split(':')[0];
+            document.getElementById('mission-text').innerText = m.desc;
+        }
+
+        // 캔버스 해상도 보정
+        function resizeCanvases() {
+            [canvasLat, canvasAlt].forEach(canvas => {
+                const rect = canvas.getBoundingClientRect();
+                canvas.width = rect.width * window.devicePixelRatio;
+                canvas.height = rect.height * window.devicePixelRatio;
+            });
+            updateSimulation();
+        }
+
+        // 메인 업데이트 루프
+        function updateSimulation() {
+            const lat = parseInt(sliderLat.value, 10);
+            const alt = parseInt(sliderAlt.value, 10);
+            const data = calculateTemperature(lat, alt);
+
+            // 텍스트 UI 갱신
+            document.getElementById('val-lat').innerText = lat;
+            document.getElementById('val-alt').innerText = alt.toLocaleString();
+            document.getElementById('display-temp').innerText = data.finalTemp.toFixed(1);
+            document.getElementById('display-sea-temp').innerText = data.seaLevelTemp.toFixed(1) + "℃";
+            document.getElementById('display-lapse').innerText = "-" + data.lapseDrop.toFixed(1) + "℃";
+
+            // 일사량 집중도 (%)
+            const solarPct = Math.max(5, Math.round(Math.cos((lat * Math.PI) / 180) * 100));
+            document.getElementById('solar-intensity-badge').innerText = `단위 면적당 일사량: ${solarPct}%`;
+
+            // 설선 정보 갱신
+            const snowBadge = document.getElementById('snowline-badge');
+            if (data.snowLineAlt === 0) {
+                snowBadge.innerText = "해수면부터 0℃ 이하 (빙설 환경)";
+            } else if (data.snowLineAlt > 6000) {
+                snowBadge.innerText = "만년설 없음 (6,000m 이상)";
+            } else {
+                snowBadge.innerText = `0℃ 빙점 높이(설선): 약 ${data.snowLineAlt.toLocaleString()}m`;
+            }
+
+            // 위도 설명 갱신
+            const latExp = document.getElementById('lat-explanation');
+            if (lat < 25) {
+                latExp.innerText = "☀️ 저위도 지역은 태양 고도가 높아 같은 양의 빛이 좁은 면적에 집중되므로 매우 덥습니다.";
+            } else if (lat < 60) {
+                latExp.innerText = "🌤️ 중위도 지역은 태양 빛이 비스듬히 들어와 에너지가 적당히 퍼지며 사계절 변화가 뚜렷합니다.";
+            } else {
+                latExp.innerText = "❄️ 고위도 지역은 태양 빛이 매우 비스듬히 스치듯 들어와 넓은 면적으로 분산되므로 매우 춥습니다.";
+            }
+
+            // 기온 카드 색상 및 환경 설명 갱신
+            updateThemeAndDesc(data.finalTemp, lat, alt);
+
+            // 미션 달성 여부 체크
+            if (currentMode === 'mission') {
+                const m = missions[currentMissionIdx];
+                const feedbackEl = document.getElementById('mission-feedback');
+                if (m.check(lat, alt, data.finalTemp)) {
+                    feedbackEl.className = "text-xs font-bold text-emerald-800 bg-emerald-100 border border-emerald-300 px-3 py-2 rounded-lg";
+                    feedbackEl.innerText = `🎉 미션 성공! 현재 기온은 ${data.finalTemp.toFixed(1)}℃입니다. '다음 ▶' 버튼을 눌러보세요!`;
+                } else {
+                    feedbackEl.className = "text-xs font-semibold text-indigo-700 bg-white/80 px-3 py-2 rounded-lg";
+                    feedbackEl.innerText = m.hint;
+                }
+            }
+
+            // 캔버스 그리기
+            drawLatitudeCanvas(lat);
+            drawAltitudeCanvas(lat, alt, data);
+        }
+
+        function updateThemeAndDesc(temp, lat, alt) {
+            const card = document.getElementById('temp-card');
+            const badge = document.getElementById('climate-zone-badge');
+            const desc = document.getElementById('env-description');
+
+            if (temp >= 20) {
+                card.className = "bg-gradient-to-br from-orange-500 to-red-500 text-white rounded-2xl p-5 shadow-md transition-colors duration-300";
+                badge.innerText = alt >= 1500 ? "고산 온화 기후" : "고온 기후 환경";
+                desc.innerText = "🌴 기온이 매우 높아 반팔 차림이 어울리며, 활엽수와 열대 식물이 무성하게 자랍니다.";
+            } else if (temp >= 10) {
+                card.className = "bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl p-5 shadow-md transition-colors duration-300";
+                badge.innerText = (lat < 15 && alt >= 2000) ? "열대 고산 기후 (상춘 기후)" : "온화한 기후 환경";
+                desc.innerText = (lat < 15 && alt >= 2000) 
+                    ? "🌸 적도 부근이지만 고도가 높아 일 년 내내 봄처럼 쾌적한 날씨(안데스·킬리만자로 중턱)가 나타납니다."
+                    : "🌳 사람과 동식물이 활동하기 쾌적한 온화한 기온이며, 혼합림과 초원이 발달합니다.";
+            } else if (temp > 0) {
+                card.className = "bg-gradient-to-br from-sky-500 to-blue-600 text-white rounded-2xl p-5 shadow-md transition-colors duration-300";
+                badge.innerText = "서늘한 냉대/고산 환경";
+                desc.innerText = "🌲 기온이 낮아 추위에 강한 침엽수림(타이가)이나 키 작은 고산 초원이 주로 나타납니다.";
+            } else {
+                card.className = "bg-gradient-to-br from-indigo-700 to-slate-800 text-white rounded-2xl p-5 shadow-md transition-colors duration-300";
+                badge.innerText = "0℃ 이하 빙설/만년설 환경";
+                desc.innerText = "🏔️ 물이 어는 0℃ 이하의 환경으로, 큰 나무가 자라지 못하고 눈과 얼음(만년설·빙하)으로 덮여 있습니다.";
+            }
+        }
+
+        // 1번 캔버스: 지구 곡률과 태양 입사각 시각화
+        function drawLatitudeCanvas(lat) {
+            const w = canvasLat.width;
+            const h = canvasLat.height;
+            const dpr = window.devicePixelRatio || 1;
+            ctxLat.clearRect(0, 0, w, h);
+
+            // 배경 별빛
+            ctxLat.fillStyle = "#090d16";
+            ctxLat.fillRect(0, 0, w, h);
+
+            // 태양 그리기 (왼쪽)
+            const sunX = w * 0.1;
+            const sunY = h * 0.5;
+            const sunGrad = ctxLat.createRadialGradient(sunX, sunY, 5 * dpr, sunX, sunY, 55 * dpr);
+            sunGrad.addColorStop(0, "#fef08a");
+            sunGrad.addColorStop(0.5, "#f59e0b");
+            sunGrad.addColorStop(1, "rgba(245, 158, 11, 0)");
+            ctxLat.fillStyle = sunGrad;
+            ctxLat.beginPath();
+            ctxLat.arc(sunX, sunY, 55 * dpr, 0, Math.PI * 2);
+            ctxLat.fill();
+
+            ctxLat.fillStyle = "#fde047";
+            ctxLat.font = `bold ${12 * dpr}px 'Noto Sans KR'`;
+            ctxLat.fillText("태양 에너지", 14 * dpr, 24 * dpr);
+
+            // 지구 반원 그리기 (오른쪽)
+            const earthR = Math.min(w * 0.42, h * 0.85);
+            const earthX = w * 0.88;
+            const earthY = h * 0.92;
+
+            // 지구 대기권 글로우
+            ctxLat.beginPath();
+            ctxLat.arc(earthX, earthY, earthR + 10 * dpr, Math.PI, Math.PI * 1.55);
+            ctxLat.strokeStyle = "rgba(56, 189, 248, 0.3)";
+            ctxLat.lineWidth = 12 * dpr;
+            ctxLat.stroke();
+
+            // 지구 본체
+            const earthGrad = ctxLat.createRadialGradient(earthX - earthR * 0.3, earthY - earthR * 0.3, 10 * dpr, earthX, earthY, earthR);
+            earthGrad.addColorStop(0, "#38bdf8");
+            earthGrad.addColorStop(0.7, "#0284c7");
+            earthGrad.addColorStop(1, "#1e3a8a");
+            ctxLat.fillStyle = earthGrad;
+            ctxLat.beginPath();
+            ctxLat.arc(earthX, earthY, earthR, Math.PI, Math.PI * 1.55);
+            ctxLat.lineTo(earthX, earthY);
+            ctxLat.closePath();
+            ctxLat.fill();
+
+            // 적도선 & 극점 표시
+            ctxLat.strokeStyle = "rgba(255,255,255,0.4)";
+            ctxLat.setLineDash([4 * dpr, 4 * dpr]);
+            ctxLat.lineWidth = 1.5 * dpr;
+            ctxLat.beginPath();
+            ctxLat.moveTo(earthX - earthR, earthY);
+            ctxLat.lineTo(earthX, earthY);
+            ctxLat.stroke();
+            ctxLat.setLineDash([]);
+
+            ctxLat.fillStyle = "#94a3b8";
+            ctxLat.font = `${11 * dpr}px 'Noto Sans KR'`;
+            ctxLat.fillText("적도(0°)", earthX - earthR - 45 * dpr, earthY - 6 * dpr);
+            ctxLat.fillText("북극(90°)", earthX - 25 * dpr, earthY - earthR - 12 * dpr);
+
+            // 현재 선택된 위도 위치 계산 (지구 표면 상의 좌표)
+            // 0도일 때 각도 PI (왼쪽 끝), 90도일 때 각도 1.5 * PI (위쪽 끝)
+            const angle = Math.PI + (lat / 90) * (Math.PI * 0.5);
+            const targetX = earthX + earthR * Math.cos(angle);
+            const targetY = earthY + earthR * Math.sin(angle);
+
+            // 태양 광선 빔 (일정한 두께의 빛 다발이 지표면에 닿는 면적 비교)
+            const beamHalfHeight = 14 * dpr;
+            const topY = targetY - beamHalfHeight;
+            const botY = targetY + beamHalfHeight;
+
+            // 빛 다발이 지구 원과 만나는 상단/하단 X좌표 계산
+            const calcSurfaceX = (y) => {
+                const dy = y - earthY;
+                if (Math.abs(dy) >= earthR) return earthX;
+                return earthX - Math.sqrt(earthR * earthR - dy * dy);
+            };
+
+            const hitTopX = calcSurfaceX(Math.max(earthY - earthR, topY));
+            const hitBotX = calcSurfaceX(Math.min(earthY, botY));
+
+            // 태양광 빔 그리기
+            const beamGrad = ctxLat.createLinearGradient(sunX, targetY, targetX, targetY);
+            beamGrad.addColorStop(0, "rgba(253, 224, 71, 0.55)");
+            beamGrad.addColorStop(1, "rgba(253, 224, 71, 0.25)");
+            ctxLat.fillStyle = beamGrad;
+            ctxLat.beginPath();
+            ctxLat.moveTo(sunX + 20 * dpr, topY);
+            ctxLat.lineTo(hitTopX, Math.max(earthY - earthR, topY));
+            ctxLat.lineTo(hitBotX, Math.min(earthY, botY));
+            ctxLat.lineTo(sunX + 20 * dpr, botY);
+            ctxLat.closePath();
+            ctxLat.fill();
+
+            // 지표면에 닿은 빛의 면적 강조 (빨간색/주황색 호)
+            const startAng = Math.atan2(Math.max(earthY - earthR, topY) - earthY, hitTopX - earthX);
+            const endAng = Math.atan2(Math.min(earthY, botY) - earthY, hitBotX - earthX);
+            ctxLat.beginPath();
+            ctxLat.arc(earthX, earthY, earthR, endAng, startAng);
+            ctxLat.strokeStyle = "#f97316";
+            ctxLat.lineWidth = 6 * dpr;
+            ctxLat.stroke();
+
+            // 현재 위도 마커 점
+            ctxLat.fillStyle = "#ffffff";
+            ctxLat.beginPath();
+            ctxLat.arc(targetX, targetY, 6 * dpr, 0, Math.PI * 2);
+            ctxLat.fill();
+            ctxLat.strokeStyle = "#ef4444";
+            ctxLat.lineWidth = 3 * dpr;
+            ctxLat.stroke();
+
+            // 라벨 표시
+            ctxLat.fillStyle = "#fde047";
+            ctxLat.font = `bold ${12 * dpr}px 'Noto Sans KR'`;
+            ctxLat.fillText(`현재 위도 ${lat}° (빛이 닿는 면적)`, Math.max(110 * dpr, targetX - 155 * dpr), Math.max(25 * dpr, targetY - 14 * dpr));
+        }
+
+        // 2번 캔버스: 산악 단면도 및 고도별 식생/만년설 시각화
+        function drawAltitudeCanvas(lat, alt, data) {
+            const w = canvasAlt.width;
+            const h = canvasAlt.height;
+            const dpr = window.devicePixelRatio || 1;
+            ctxAlt.clearRect(0, 0, w, h);
+
+            // 하늘 배경 그라데이션 (기온에 따라 색감 변화)
+            const skyGrad = ctxAlt.createLinearGradient(0, 0, 0, h);
+            if (data.finalTemp > 15) {
+                skyGrad.addColorStop(0, "#38bdf8");
+                skyGrad.addColorStop(1, "#e0f2fe");
+            } else if (data.finalTemp > 0) {
+                skyGrad.addColorStop(0, "#0284c7");
+                skyGrad.addColorStop(1, "#bae6fd");
+            } else {
+                skyGrad.addColorStop(0, "#1e3a8a");
+                skyGrad.addColorStop(1, "#93c5fd");
+            }
+            ctxAlt.fillStyle = skyGrad;
+            ctxAlt.fillRect(0, 0, w, h);
+
+            // 고도 눈금선 (0m ~ 6,000m)
+            const bottomY = h - 24 * dpr;
+            const topY = 26 * dpr;
+            const mountainHeightPx = bottomY - topY;
+
+            const altToY = (meters) => bottomY - (meters / 6000) * mountainHeightPx;
+
+            // 배경 눈금 그리기
+            ctxAlt.strokeStyle = "rgba(255, 255, 255, 0.45)";
+            ctxAlt.fillStyle = "#1e293b";
+            ctxAlt.font = `bold ${10 * dpr}px 'Noto Sans KR'`;
+            ctxAlt.lineWidth = 1 * dpr;
+
+            [0, 2000, 4000, 6000].forEach(m => {
+                const y = altToY(m);
+                ctxAlt.beginPath();
+                ctxAlt.moveTo(55 * dpr, y);
+                ctxAlt.lineTo(w - 15 * dpr, y);
+                ctxAlt.stroke();
+                ctxAlt.fillText(`${m.toLocaleString()}m`, 8 * dpr, y + 4 * dpr);
+            });
+
+            // 산 형태 그리기 (기후대/식생대별 층위 컬러링)
+            const peakX = w * 0.55;
+            const baseLeftX = w * 0.16;
+            const baseRightX = w * 0.94;
+
+            ctxAlt.save();
+            ctxAlt.beginPath();
+            ctxAlt.moveTo(baseLeftX, bottomY);
+            ctxAlt.lineTo(peakX, topY);
+            ctxAlt.lineTo(baseRightX, bottomY);
+            ctxAlt.closePath();
+            ctxAlt.clip();
+
+            // 산 내부 색상 (해수면 기온과 설선에 따라 수직 식생대 표현)
+            const snowY = altToY(Math.min(6000, data.snowLineAlt));
+            const mountainGrad = ctxAlt.createLinearGradient(0, topY, 0, bottomY);
+
+            if (data.snowLineAlt === 0) {
+                // 전체가 빙설
+                mountainGrad.addColorStop(0, "#ffffff");
+                mountainGrad.addColorStop(1, "#e2e8f0");
+            } else {
+                const snowRatio = Math.max(0, Math.min(1, (snowY - topY) / mountainHeightPx));
+                mountainGrad.addColorStop(0, "#ffffff"); // 만년설
+                mountainGrad.addColorStop(Math.max(0, snowRatio - 0.02), "#f8fafc");
+                mountainGrad.addColorStop(Math.min(1, snowRatio + 0.03), "#78716c"); // 바위/고산초원
+                mountainGrad.addColorStop(Math.min(1, snowRatio + 0.25), "#15803d"); // 침엽수/활엽수림
+                mountainGrad.addColorStop(1, data.seaLevelTemp > 20 ? "#166534" : "#3f6212");
+            }
+
+            ctxAlt.fillStyle = mountainGrad;
+            ctxAlt.fillRect(0, 0, w, h);
+
+            // 0℃ 설선(빙점선) 점선 표시
+            if (data.snowLineAlt > 0 && data.snowLineAlt <= 6000) {
+                ctxAlt.strokeStyle = "#0284c7";
+                ctxAlt.setLineDash([5 * dpr, 4 * dpr]);
+                ctxAlt.lineWidth = 2 * dpr;
+                ctxAlt.beginPath();
+                ctxAlt.moveTo(baseLeftX, snowY);
+                ctxAlt.lineTo(baseRightX, snowY);
+                ctxAlt.stroke();
+                ctxAlt.setLineDash([]);
+            }
+
+            ctxAlt.restore();
+
+            // 산 외곽선
+            ctxAlt.strokeStyle = "#334155";
+            ctxAlt.lineWidth = 2 * dpr;
+            ctxAlt.beginPath();
+            ctxAlt.moveTo(baseLeftX, bottomY);
+            ctxAlt.lineTo(peakX, topY);
+            ctxAlt.lineTo(baseRightX, bottomY);
+            ctxAlt.stroke();
+
+            // 바다/땅 바닥선
+            ctxAlt.fillStyle = "#0369a1";
+            ctxAlt.fillRect(0, bottomY, w, h - bottomY);
+
+            // 현재 선택된 고도 마커 위치 계산 (산 왼쪽 경사면 위)
+            const ratio = alt / 6000;
+            const markerX = baseLeftX + (peakX - baseLeftX) * ratio;
+            const markerY = bottomY - mountainHeightPx * ratio;
+
+            // 수평 가이드 점선
+            ctxAlt.strokeStyle = "#ef4444";
+            ctxAlt.setLineDash([4 * dpr, 4 * dpr]);
+            ctxAlt.lineWidth = 1.5 * dpr;
+            ctxAlt.beginPath();
+            ctxAlt.moveTo(55 * dpr, markerY);
+            ctxAlt.lineTo(markerX, markerY);
+            ctxAlt.stroke();
+            ctxAlt.setLineDash([]);
+
+            // 마커 핀 그리기
+            ctxAlt.fillStyle = "#ef4444";
+            ctxAlt.beginPath();
+            ctxAlt.arc(markerX, markerY, 7 * dpr, 0, Math.PI * 2);
+            ctxAlt.fill();
+            ctxAlt.strokeStyle = "#ffffff";
+            ctxAlt.lineWidth = 2.5 * dpr;
+            ctxAlt.stroke();
+
+            // 마커 말풍선 (현재 고도 및 기온)
+            const labelText = `${alt.toLocaleString()}m (${data.finalTemp.toFixed(1)}℃)`;
+            ctxAlt.font = `bold ${12 * dpr}px 'Noto Sans KR'`;
+            const textWidth = ctxAlt.measureText(labelText).width;
+            const boxX = Math.min(w - textWidth - 20 * dpr, markerX + 12 * dpr);
+            const boxY = Math.max(10 * dpr, markerY - 14 * dpr);
+
+            ctxAlt.fillStyle = "rgba(15, 23, 42, 0.88)";
+            ctxAlt.beginPath();
+            ctxAlt.roundRect(boxX, boxY, textWidth + 16 * dpr, 24 * dpr, 6 * dpr);
+            ctxAlt.fill();
+
+            ctxAlt.fillStyle = "#ffffff";
+            ctxAlt.fillText(labelText, boxX + 8 * dpr, boxY + 16 * dpr);
+        }
+
+        // 초기 실행 및 리사이즈 대응
+        window.addEventListener('resize', resizeCanvases);
+        window.onload = () => {
+            resizeCanvases();
+        };
+    </script>
+</body>
+</html>
